@@ -148,8 +148,9 @@ Return ONLY the repaired bundle as valid JSON (no markdown). Keep the same top-l
       stage: 'llm_repair',
       temperature: 0.1,
       maxRetries: 1,
+      timeoutMs: 25000,
     }),
-    new Promise((_, reject) => setTimeout(() => reject(new Error('REPAIR_TIMEOUT')), 45000)),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('REPAIR_TIMEOUT')), 30000)),
   ]);
 
   try {

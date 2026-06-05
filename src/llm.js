@@ -44,7 +44,7 @@ const FALLBACK_MODELS = [
 
 const callLog = [];
 
-async function callLLM({ system, user, stage, temperature = 0.2, maxRetries = 3 }) {
+async function callLLM({ system, user, stage, temperature = 0.2, maxRetries = 3, timeoutMs = 120000 }) {
   const model = getModel();
   let lastError;
 
@@ -52,19 +52,26 @@ async function callLLM({ system, user, stage, temperature = 0.2, maxRetries = 3 
     const t0 = Date.now();
     const currentModel = attempt === 1 ? model : (FALLBACK_MODELS.find(m => m !== model) || model);
     try {
-      // Free OpenRouter models don't support response_format: json_object
-      // Enforce JSON via prompt instruction instead
       const systemWithJson = system +
         '\n\nIMPORTANT: Return ONLY a valid JSON object. No markdown, no code fences, no explanation. Output must start with { and end with }.';
 
-      const response = await getClient().chat.completions.create({
-        model: currentModel,
-        temperature,
-        messages: [
-          { role: 'system', content: systemWithJson },
-          { role: 'user', content: user },
-        ],
-      });
+      // Per-call HTTP timeout via AbortSignal
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+      let response;
+      try {
+        response = await getClient().chat.completions.create({
+          model: currentModel,
+          temperature,
+          messages: [
+            { role: 'system', content: systemWithJson },
+            { role: 'user', content: user },
+          ],
+        }, { signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
 
       const content = response.choices[0].message.content || '';
 
